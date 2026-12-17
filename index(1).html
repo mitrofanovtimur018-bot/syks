@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070916">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Письмо для Саши">
+<meta name="robots" content="noindex,nofollow">
+<title>Саша, тебе письмо</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E💌%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#070916;--ink:#2b2540;--paper:#faf8fd;--accent:#8e6fd1;--text:#e9e6f5;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{
+  background:radial-gradient(ellipse at 70% 10%,#1a1d44 0,var(--bg) 60%);
+  color:var(--text);
+  font-family:'Cormorant Garamond',Georgia,serif;
+  overflow:hidden;
+}
+.stage{
+  position:fixed;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal));
+  text-align:center;
+  transition:opacity 1s,visibility 0s;
+}
+/* visibility:hidden убирает скрытые экраны из фокуса и из доступности */
+.hidden{opacity:0;visibility:hidden;pointer-events:none;transition:opacity 1s,visibility 0s 1s}
+h1{font-weight:500;font-size:clamp(26px,6vw,40px);margin:0 0 8px;letter-spacing:.02em}
+.sub{font-size:22px;opacity:.8;margin-bottom:30px}
+.hint{opacity:.6;font-size:18px;margin-top:22px}
+
+.envelope{
+  width:min(300px,80vw);height:min(200px,53vw);
+  background:linear-gradient(#e8e4f2,#cfc8e4);border-radius:8px;position:relative;cursor:pointer;
+  box-shadow:0 20px 60px #0008;transition:transform .5s;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;
+}
+.envelope:active{transform:scale(.98)}
+.envelope::before{content:"";position:absolute;inset:0;background:linear-gradient(to bottom right,transparent 49.5%,#b9b0d6 50%) top left/50% 100% no-repeat,linear-gradient(to bottom left,transparent 49.5%,#b9b0d6 50%) top right/50% 100% no-repeat;border-radius:8px;opacity:.5}
+.seal{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#b08ff0,#5e3fa8);display:flex;align-items:center;justify-content:center;color:#f1e9ff;font:700 30px 'Marck Script',cursive;box-shadow:0 4px 14px #0007}
+
+.letter{
+  background:var(--paper);color:var(--ink);
+  width:min(460px,100%);
+  max-height:calc(100vh - 150px);
+  max-height:calc(100dvh - 150px - var(--sat) - var(--sab));
+  overflow-y:auto;overscroll-behavior:contain;
+  padding:28px 26px;border-radius:6px;text-align:left;
+  font-family:'Marck Script',cursive;font-size:clamp(19px,4.6vw,23px);line-height:1.55;
+  box-shadow:0 20px 70px #000a;
+}
+.letter h2{margin:0 0 14px;font-weight:400;color:var(--accent);font-size:1.15em}
+.letter p{margin:0 0 12px}
+.letter p:last-child{margin-bottom:0}
+
+button{
+  margin-top:20px;background:transparent;color:var(--text);
+  border:1px solid #8e6fd1aa;border-radius:30px;
+  padding:12px 28px;min-height:48px;
+  font:600 18px 'Cormorant Garamond',serif;cursor:pointer;touch-action:manipulation;
+}
+button:active{background:#8e6fd133}
+.envelope:focus-visible,button:focus-visible{outline:2px solid #b08ff0;outline-offset:4px}
+@media (hover:hover){
+  .envelope:hover{transform:translateY(-4px) scale(1.02)}
+  button:hover{background:#8e6fd133}
+}
+
+canvas{
+  position:fixed;inset:0;width:100%;height:100%;
+  touch-action:none;cursor:grab;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+canvas:active{cursor:grabbing}
+#final{pointer-events:none;position:fixed;left:0;right:0;bottom:calc(8% + var(--sab));padding:0 20px;text-align:center;font-size:clamp(24px,6vw,38px);opacity:0;transition:opacity 2.5s;text-shadow:0 0 20px #000}
+
+/* очень низкие экраны (телефон в ландшафте) */
+@media (max-height:480px){
+  h1{font-size:24px;margin-bottom:2px}
+  .sub{margin-bottom:12px;font-size:18px}
+  .envelope{height:120px;width:180px}
+  .seal{width:48px;height:48px;margin:-24px;font-size:24px}
+  .hint{margin-top:12px}
+  .letter{padding:18px 20px;max-height:calc(100vh - 100px);max-height:calc(100dvh - 100px - var(--sat) - var(--sab))}
+  button{margin-top:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  .stage,.hidden,.envelope,#final{transition-duration:.01s;transition-delay:0s}
+}
+</style>
+</head>
+<body>
+<div class="stage" id="s1">
+  <h1>Саша,</h1>
+  <div class="sub">тебе письмо</div>
+  <div class="envelope" id="env" role="button" tabindex="0" aria-label="Открыть конверт"><div class="seal">С</div></div>
+  <div class="hint">нажми на конверт</div>
+</div>
+
+<div class="stage hidden" id="s2">
+  <div class="letter">
+    <h2>Это тебе</h2>
+    <p>Сашуля, я поздравляю тебя с днём рождения! Хочу пожелать тебе всего самого хорошего и тёплого.</p>
+    <p>Я хочу каждый день видеть тебя рядом, ведь ты мой самый близкий и родной человек, которого я когда-либо мог встретить. Хочу и дальше видеть тебя в своей жизни.</p>
+    <p>И самое главное, я хочу, чтобы ты была счастлива и нашла своё любимое дело.</p>
+    <p>Хочу напомнить, какая ты у меня красивая, позитивная и добрая, и как сильно ты мне нужна. Ты очень хороший человек.</p>
+  </div>
+  <button id="go" type="button">открыть</button>
+</div>
+
+<div class="stage hidden" id="s3"><canvas id="c" aria-label="Вращающаяся галактика из слов «я тебя люблю» на разных языках"></canvas><div id="final">Саша, я тебя люблю</div></div>
+
+<noscript><p style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;margin:0;background:#070916;color:#e9e6f5;font-size:20px;text-align:center;padding:20px">Для письма нужен включённый JavaScript</p></noscript>
+
+<script>
+const $=id=>document.getElementById(id);
+const coarse=matchMedia('(pointer:coarse)').matches;
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- переходы между экранами ---------- */
+let step=0;
+const show=(a,b)=>{$(a).classList.add('hidden');setTimeout(()=>$(b).classList.remove('hidden'),700)};
+const toLetter=()=>{if(step!==0)return;step=1;show('s1','s2')};
+const toGalaxy=()=>{if(step!==1)return;step=2;show('s2','s3');setTimeout(start,800)};
+$('env').addEventListener('click',toLetter);
+$('env').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toLetter()}});
+$('go').addEventListener('click',toGalaxy);
+
+/* ---------- галактика ---------- */
+const words=['я тебя люблю','I love you','Te amo','Je t’aime','Ich liebe dich','Ti amo','Eu te amo','Seni seviyorum','Ik hou van je','Kocham cię','愛してる','我爱你','사랑해','أحبك','Σ’αγαπώ','Jag älskar dig','Te iubesc','Miluji tě','Rakastan sinua','Szeretlek','Volim te','मैं तुमसे प्यार करता हूँ','Aku cinta kamu'];
+const FONT='"Cormorant Garamond","Noto Sans","Noto Sans CJK JP","Noto Sans Arabic",system-ui,sans-serif';
+let started=false;
+
+function start(){
+  if(started)return;started=true;
+  const cv=$('c'),ctx=cv.getContext('2d');
+  let W,H,dpr;
+  const resize=()=>{
+    dpr=Math.min(window.devicePixelRatio||1,2);
+    W=innerWidth;H=innerHeight;
+    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  };
+  resize();
+  addEventListener('resize',resize);
+  addEventListener('orientationchange',()=>setTimeout(resize,200));
+
+  // на телефонах меньше частиц: fillText дорогой, иначе будут тормоза
+  const N=(coarse||innerWidth<700)?900:1500, CORE=Math.round(N*.2);
+  const U=coarse?1.3:1.1; // множитель размера текста (на телефоне мелкий шрифт не читается)
+
+  const gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+  const P=[];
+  for(let i=0;i<N;i++){
+    let x,y,z;
+    if(i<CORE){ // яркое ядро
+      const r=Math.random()*.22;
+      x=gauss()*r;y=gauss()*r*.8;z=gauss()*r;
+    }else{
+      const r=Math.pow(Math.random(),.75),a=r*6.5+(i%3)*Math.PI*2/3+gauss()*.35;
+      x=Math.cos(a)*r;z=Math.sin(a)*r;y=gauss()*(.02+.07*(1-r));
+    }
+    const r=Math.hypot(x,z),h=Math.round(235+Math.random()*70);
+    P.push({
+      x,y,z,r,
+      w:words[Math.floor(Math.random()*words.length)],
+      s:8+Math.random()*6,
+      col:'hsl('+h+',75%,'+Math.round(92-r*35)+'%)', // цвет считаем один раз, а не в каждом кадре
+      a:.95-r*.45
+    });
+  }
+
+  // матрица поворота (накапливается — вращение вокруг любых осей без «замка»)
+  let M=[1,0,0, 0,1,0, 0,0,1];
+  const mul=(A,B)=>{const R=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)R.push(A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j]);return R};
+  const rotX=a=>{const c=Math.cos(a),s=Math.sin(a);return [1,0,0, 0,c,-s, 0,s,c]};
+  const rotY=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,0,s, 0,1,0, -s,0,c]};
+  const rotZ=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,-s,0, s,c,0, 0,0,1]};
+  // накопленные погрешности делают матрицу «кривой» (галактику начинает сплющивать) — периодически выпрямляем
+  const orthonormalize=()=>{
+    let [a,b,c,d,e,f]=M,l=Math.hypot(a,b,c);a/=l;b/=l;c/=l;
+    const dt=a*d+b*e+c*f;d-=dt*a;e-=dt*b;f-=dt*c;l=Math.hypot(d,e,f);d/=l;e/=l;f/=l;
+    M=[a,b,c, d,e,f, b*f-c*e,c*d-a*f,a*e-b*d];
+  };
+  M=mul(rotX(.9),M);
+
+  let vx=0,vy=0,vz=0,zoom=1,drag=false,lastMove=0,frames=0;
+  const ptrs=new Map();let lastAng=null,lastDist=null;
+  const clampZoom=z=>Math.min(2.5,Math.max(.5,z));
+
+  cv.addEventListener('pointerdown',e=>{
+    cv.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    drag=true;lastAng=lastDist=null;vx=vy=vz=0;
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(!ptrs.has(e.pointerId))return;
+    const o=ptrs.get(e.pointerId),dx=e.clientX-o[0],dy=e.clientY-o[1];
+    ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    lastMove=performance.now();
+    if(ptrs.size===1){
+      vy=dx*.008;vx=dy*.008;
+      M=mul(rotY(vy),M);M=mul(rotX(vx),M);
+    }else{
+      const [a,b]=[...ptrs.values()];
+      const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),dist=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if(lastAng!==null&&lastDist>0){
+        let d=ang-lastAng;
+        if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;
+        vz=d;M=mul(rotZ(d),M);
+        zoom=clampZoom(zoom*dist/lastDist);
+      }
+      lastAng=ang;lastDist=dist;
+    }
+  });
+  const up=e=>{
+    if(!ptrs.has(e.pointerId))return;
+    ptrs.delete(e.pointerId);lastAng=lastDist=null;
+    // если палец перед отпусканием стоял на месте — инерции быть не должно
+    if(performance.now()-lastMove>80)vx=vy=vz=0;
+    if(!ptrs.size)drag=false;
+  };
+  cv.addEventListener('pointerup',up);
+  cv.addEventListener('pointercancel',up);
+  cv.addEventListener('lostpointercapture',up);
+  cv.addEventListener('wheel',e=>{
+    e.preventDefault();
+    if(e.shiftKey)M=mul(rotZ(e.deltaY*.003),M);
+    else zoom=clampZoom(zoom*(1-e.deltaY*.001));
+  },{passive:false});
+
+  const t0=performance.now();let last=t0;
+  function frame(now){
+    // dt нормирован на 60 кадров/с, чтобы на экранах 90/120 Гц галактика не вращалась быстрее
+    const dt=Math.min(3,(now-last)/16.667||1);last=now;
+    const t=(now-t0)/1000,grow=Math.min(1,t/4);
+    if(!drag){
+      M=mul(rotY(vy*dt),M);M=mul(rotX(vx*dt),M);M=mul(rotZ(vz*dt),M);
+      const f=Math.pow(.95,dt);vx*=f;vy*=f;vz*=f;
+      if(Math.abs(vx)+Math.abs(vy)<.0008)M=mul(rotY(.0022*dt*(reduce?.35:1)),M); // медленное вращение само по себе
+    }
+    if(++frames%600===0)orthonormalize();
+
+    ctx.clearRect(0,0,W,H);
+    const cx=W/2,cy=H*.46,S=Math.min(W,H*.95)*(coarse?.47:.44)*grow*zoom,D=2.6;
+    ctx.globalAlpha=1;
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,S*.6+1);
+    g.addColorStop(0,'rgba(255,240,255,.5)');g.addColorStop(.4,'rgba(150,110,240,.18)');g.addColorStop(1,'rgba(120,90,220,0)');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+    const pts=new Array(P.length);
+    for(let i=0;i<P.length;i++){
+      const p=P[i];
+      const x=M[0]*p.x+M[1]*p.y+M[2]*p.z,y=M[3]*p.x+M[4]*p.y+M[5]*p.z,z=M[6]*p.x+M[7]*p.y+M[8]*p.z;
+      const k=D/(D+z);
+      pts[i]=[p,cx+x*S*k,cy+y*S*k,k,z];
+    }
+    pts.sort((a,b)=>b[4]-a[4]);
+
+    ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    let curFs=0;
+    for(const [p,x,y,k,z] of pts){
+      // размер шрифта округляем до 0.5px — браузеру не нужно заново разбирать шрифт для каждой частицы
+      const fs=Math.max(4,Math.round(p.s*k*(.5+grow*.5)*U*2)/2);
+      if(fs!==curFs){ctx.font=fs+'px '+FONT;curFs=fs}
+      const depth=Math.min(1,Math.max(.25,(1-z)/1.6));
+      ctx.globalAlpha=depth*p.a;
+      ctx.fillStyle=p.col;
+      ctx.fillText(p.w,x,y);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  setTimeout(()=>{$('final').style.opacity=1},5000);
+}
+</script>
+</body>
+</html>
