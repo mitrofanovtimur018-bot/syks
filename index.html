@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Письмо">
 <meta name="description" content="Письмо для Саши">
 <meta name="robots" content="noindex,nofollow">
 <title>Саша, тебе письмо</title>
@@ -29,15 +30,15 @@ body{
   color:var(--text);
   font-family:'Cormorant Garamond',Georgia,serif;
   overflow:hidden;
+  position:fixed;width:100%; /* в Safari страница не «отскакивает» при свайпе */
 }
 .stage{
-  position:fixed;inset:0;
+  position:fixed;top:0;left:0;right:0;bottom:0;inset:0;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal));
   text-align:center;
   transition:opacity 1s,visibility 0s;
 }
-/* visibility:hidden убирает скрытые экраны из фокуса и из доступности */
 .hidden{opacity:0;visibility:hidden;pointer-events:none;transition:opacity 1s,visibility 0s 1s}
 h1{font-weight:500;font-size:clamp(26px,6vw,40px);margin:0 0 8px;letter-spacing:.02em}
 .sub{font-size:22px;opacity:.8;margin-bottom:30px}
@@ -50,7 +51,7 @@ h1{font-weight:500;font-size:clamp(26px,6vw,40px);margin:0 0 8px;letter-spacing:
   touch-action:manipulation;user-select:none;-webkit-user-select:none;
 }
 .envelope:active{transform:scale(.98)}
-.envelope::before{content:"";position:absolute;inset:0;background:linear-gradient(to bottom right,transparent 49.5%,#b9b0d6 50%) top left/50% 100% no-repeat,linear-gradient(to bottom left,transparent 49.5%,#b9b0d6 50%) top right/50% 100% no-repeat;border-radius:8px;opacity:.5}
+.envelope::before{content:"";position:absolute;top:0;left:0;right:0;bottom:0;inset:0;background:linear-gradient(to bottom right,transparent 49.5%,#b9b0d6 50%) top left/50% 100% no-repeat,linear-gradient(to bottom left,transparent 49.5%,#b9b0d6 50%) top right/50% 100% no-repeat;border-radius:8px;opacity:.5}
 .seal{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#b08ff0,#5e3fa8);display:flex;align-items:center;justify-content:center;color:#f1e9ff;font:700 30px 'Marck Script',cursive;box-shadow:0 4px 14px #0007}
 
 .letter{
@@ -58,7 +59,7 @@ h1{font-weight:500;font-size:clamp(26px,6vw,40px);margin:0 0 8px;letter-spacing:
   width:min(460px,100%);
   max-height:calc(100vh - 150px);
   max-height:calc(100dvh - 150px - var(--sat) - var(--sab));
-  overflow-y:auto;overscroll-behavior:contain;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
   padding:28px 26px;border-radius:6px;text-align:left;
   font-family:'Marck Script',cursive;font-size:clamp(19px,4.6vw,23px);line-height:1.55;
   box-shadow:0 20px 70px #000a;
@@ -81,14 +82,13 @@ button:active{background:#8e6fd133}
 }
 
 canvas{
-  position:fixed;inset:0;width:100%;height:100%;
+  position:fixed;top:0;left:0;right:0;bottom:0;inset:0;width:100%;height:100%;
   touch-action:none;cursor:grab;
   user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
 }
 canvas:active{cursor:grabbing}
-#final{pointer-events:none;position:fixed;left:0;right:0;bottom:calc(8% + var(--sab));padding:0 20px;text-align:center;font-size:clamp(24px,6vw,38px);opacity:0;transition:opacity 2.5s;text-shadow:0 0 20px #000}
+#final{pointer-events:none;position:fixed;left:0;right:0;bottom:calc(8% + var(--sab));padding:0 20px;text-align:center;font-size:clamp(24px,6vw,38px);opacity:0;transition:opacity 2.5s;text-shadow:0 0 8px #000}
 
-/* очень низкие экраны (телефон в ландшафте) */
 @media (max-height:480px){
   h1{font-size:24px;margin-bottom:2px}
   .sub{margin-bottom:12px;font-size:18px}
@@ -130,28 +130,105 @@ canvas:active{cursor:grabbing}
 const $=id=>document.getElementById(id);
 const coarse=matchMedia('(pointer:coarse)').matches;
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+
+/* --- Safari / iOS --- */
+// без этого :active на iOS не срабатывает
+document.addEventListener('touchstart',()=>{},{passive:true});
+// Safari игнорирует user-scalable=no: запрещаем масштабирование щипком отдельным событием
+['gesturestart','gesturechange','gestureend'].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
+// иконка для «На экран Домой» (Safari принимает только PNG)
+try{
+  const ic=document.createElement('canvas');ic.width=ic.height=180;
+  const g=ic.getContext('2d');g.fillStyle='#070916';g.fillRect(0,0,180,180);
+  g.font='110px serif';g.textAlign='center';g.textBaseline='middle';g.fillText('💌',90,98);
+  const l=document.createElement('link');l.rel='apple-touch-icon';l.href=ic.toDataURL('image/png');document.head.appendChild(l);
+}catch(e){}
 
 /* ---------- переходы между экранами ---------- */
 let step=0;
 const show=(a,b)=>{$(a).classList.add('hidden');setTimeout(()=>$(b).classList.remove('hidden'),700)};
 const toLetter=()=>{if(step!==0)return;step=1;show('s1','s2')};
-const toGalaxy=()=>{if(step!==1)return;step=2;show('s2','s3');setTimeout(start,800)};
+const toGalaxy=()=>{if(step!==1)return;step=2;show('s2','s3');setTimeout(start,500)};
 $('env').addEventListener('click',toLetter);
 $('env').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toLetter()}});
 $('go').addEventListener('click',toGalaxy);
 
-/* ---------- галактика ---------- */
+/* ---------- слова и «спрайты» ----------
+   Главная оптимизация: каждое слово (в нужном цвете) один раз рисуется в маленькую
+   картинку, а в каждом кадре мы только копируем её через drawImage.
+   Это в разы быстрее, чем 1000+ раз в кадр вызывать fillText.
+   Спрайты готовятся заранее, пока человек читает письмо. */
 const words=['я тебя люблю','I love you','Te amo','Je t’aime','Ich liebe dich','Ti amo','Eu te amo','Seni seviyorum','Ik hou van je','Kocham cię','愛してる','我爱你','사랑해','أحبك','Σ’αγαπώ','Jag älskar dig','Te iubesc','Miluji tě','Rakastan sinua','Szeretlek','Volim te','मैं तुमसे प्यार करता हूँ','Aku cinta kamu'];
 const FONT='"Cormorant Garamond","Noto Sans","Noto Sans CJK JP","Noto Sans Arabic",system-ui,sans-serif';
-let started=false;
+const SPR_FS=22;                                   // размер шрифта спрайта, CSS px
+const SD=Math.min(window.devicePixelRatio||1,coarse?1.5:2);
+const HUES=[238,258,278,298],LIGHT=[88,76,64],NL=LIGHT.length,NCOL=HUES.length*NL;
+const mctx=document.createElement('canvas').getContext('2d');
+let ATLAS=null,actx=null,CELL=null,BMP=null,bmpStarted=false,nextCell=0;
+const AW=2048;
 
+// Все слова во всех цветах раскладываются на ОДНУ общую картинку (атлас).
+// Для Chrome это критично: десятки отдельных картинок = переключение текстур на каждую частицу.
+function layout(){
+  if(ATLAS)return;
+  const fs=SPR_FS*SD,font=fs+'px '+FONT;
+  mctx.font=font;
+  const pad=Math.ceil(3*SD),h=Math.ceil(fs*1.6);
+  const ws=words.map(w=>Math.ceil(mctx.measureText(w).width)+pad*2);
+  CELL=new Array(words.length*NCOL);
+  let x=0,y=0;
+  for(let wi=0;wi<words.length;wi++)for(let ci=0;ci<NCOL;ci++){
+    const w=ws[wi];
+    if(x+w>AW){x=0;y+=h}
+    CELL[wi*NCOL+ci]={x,y,w,h,dw:w/SD,dh:h/SD};
+    x+=w;
+  }
+  ATLAS=document.createElement('canvas');ATLAS.width=AW;ATLAS.height=y+h;
+  actx=ATLAS.getContext('2d');
+  actx.font=font;actx.textAlign='center';actx.textBaseline='middle';
+}
+function drawCell(k){
+  const c=CELL[k],wi=(k/NCOL)|0,ci=k%NCOL;
+  actx.fillStyle='hsl('+HUES[(ci/NL)|0]+',75%,'+LIGHT[ci%NL]+'%)';
+  actx.fillText(words[wi],c.x+c.w/2,c.y+c.h/2);
+}
+// готовый атлас превращаем в ImageBitmap: браузер держит его как одну готовую текстуру
+function makeBitmap(){
+  if(bmpStarted||!window.createImageBitmap)return;
+  bmpStarted=true;
+  createImageBitmap(ATLAS).then(b=>{BMP=b;ATLAS.width=ATLAS.height=1}).catch(()=>{});
+}
+function finishAtlas(){
+  layout();
+  while(nextCell<CELL.length)drawCell(nextCell++);
+  makeBitmap();
+}
+function prebuild(){
+  layout();
+  (function chunk(){
+    const end=Math.min(CELL.length,nextCell+12);
+    while(nextCell<end)drawCell(nextCell++);
+    if(nextCell<CELL.length)setTimeout(chunk,20);else makeBitmap();
+  })();
+}
+// ждём шрифт, чтобы атлас нарисовался нужным шрифтом, и готовим его в фоне
+const fontWait=(document.fonts&&document.fonts.load)
+  ?Promise.race([document.fonts.load('500 24px "Cormorant Garamond"',words.join(' ')),new Promise(r=>setTimeout(r,2500))])
+  :Promise.resolve();
+fontWait.catch(()=>{}).then(()=>setTimeout(prebuild,200));
+
+/* ---------- галактика ---------- */
+let started=false;
 function start(){
   if(started)return;started=true;
   const cv=$('c'),ctx=cv.getContext('2d');
+  finishAtlas();
   let W,H,dpr;
   const resize=()=>{
-    dpr=Math.min(window.devicePixelRatio||1,2);
-    W=innerWidth;H=innerHeight;
+    const d=Math.min(window.devicePixelRatio||1,coarse?1.5:2),w=innerWidth,h=innerHeight;
+    if(d===dpr&&w===W&&h===H)return;
+    dpr=d;W=w;H=h;
     cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
   };
@@ -159,9 +236,9 @@ function start(){
   addEventListener('resize',resize);
   addEventListener('orientationchange',()=>setTimeout(resize,200));
 
-  // на телефонах меньше частиц: fillText дорогой, иначе будут тормоза
-  const N=(coarse||innerWidth<700)?900:1500, CORE=Math.round(N*.2);
-  const U=coarse?1.3:1.1; // множитель размера текста (на телефоне мелкий шрифт не читается)
+  const MINA=isIOS?300:150;
+  const N=(coarse||innerWidth<700)?700:1500,CORE=Math.round(N*.2);
+  const U=coarse?1.3:1.1;
 
   const gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
   const P=[];
@@ -174,23 +251,28 @@ function start(){
       const r=Math.pow(Math.random(),.75),a=r*6.5+(i%3)*Math.PI*2/3+gauss()*.35;
       x=Math.cos(a)*r;z=Math.sin(a)*r;y=gauss()*(.02+.07*(1-r));
     }
-    const r=Math.hypot(x,z),h=Math.round(235+Math.random()*70);
-    P.push({
-      x,y,z,r,
-      w:words[Math.floor(Math.random()*words.length)],
-      s:8+Math.random()*6,
-      col:'hsl('+h+',75%,'+Math.round(92-r*35)+'%)', // цвет считаем один раз, а не в каждом кадре
-      a:.95-r*.45
-    });
+    const r=Math.hypot(x,z);
+    const wi=Math.floor(Math.random()*words.length);
+    const ci=Math.floor(Math.random()*HUES.length)*NL+Math.min(NL-1,Math.floor(r*NL));
+    P.push({x,y,z,wi,ci,key:wi*NCOL+ci,s:8+Math.random()*6,a:.95-r*.45});
+  }
+  // перемешиваем: если телефон не тянет, лишние частицы убираем «с хвоста» равномерно по всей галактике
+  for(let i=N-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[P[i],P[j]]=[P[j],P[i]]}
+
+  // свечение рисуем один раз в маленький холст и потом просто растягиваем
+  const GL=document.createElement('canvas');GL.width=GL.height=256;
+  {
+    const g=GL.getContext('2d'),gr=g.createRadialGradient(128,128,0,128,128,128);
+    gr.addColorStop(0,'rgba(255,240,255,.5)');gr.addColorStop(.4,'rgba(150,110,240,.18)');gr.addColorStop(1,'rgba(120,90,220,0)');
+    g.fillStyle=gr;g.fillRect(0,0,256,256);
   }
 
-  // матрица поворота (накапливается — вращение вокруг любых осей без «замка»)
+  // матрица поворота
   let M=[1,0,0, 0,1,0, 0,0,1];
   const mul=(A,B)=>{const R=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)R.push(A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j]);return R};
   const rotX=a=>{const c=Math.cos(a),s=Math.sin(a);return [1,0,0, 0,c,-s, 0,s,c]};
   const rotY=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,0,s, 0,1,0, -s,0,c]};
   const rotZ=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,-s,0, s,c,0, 0,0,1]};
-  // накопленные погрешности делают матрицу «кривой» (галактику начинает сплющивать) — периодически выпрямляем
   const orthonormalize=()=>{
     let [a,b,c,d,e,f]=M,l=Math.hypot(a,b,c);a/=l;b/=l;c/=l;
     const dt=a*d+b*e+c*f;d-=dt*a;e-=dt*b;f-=dt*c;l=Math.hypot(d,e,f);d/=l;e/=l;f/=l;
@@ -198,10 +280,11 @@ function start(){
   };
   M=mul(rotX(.9),M);
 
-  let vx=0,vy=0,vz=0,zoom=1,drag=false,lastMove=0,frames=0;
+  let vx=0,vy=0,vz=0,zoom=1,drag=false,lastMove=0;
   const ptrs=new Map();let lastAng=null,lastDist=null;
   const clampZoom=z=>Math.min(2.5,Math.max(.5,z));
 
+  cv.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
   cv.addEventListener('pointerdown',e=>{
     cv.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId,[e.clientX,e.clientY]);
@@ -230,7 +313,6 @@ function start(){
   const up=e=>{
     if(!ptrs.has(e.pointerId))return;
     ptrs.delete(e.pointerId);lastAng=lastDist=null;
-    // если палец перед отпусканием стоял на месте — инерции быть не должно
     if(performance.now()-lastMove>80)vx=vy=vz=0;
     if(!ptrs.size)drag=false;
   };
@@ -243,44 +325,57 @@ function start(){
     else zoom=clampZoom(zoom*(1-e.deltaY*.001));
   },{passive:false});
 
+  // буферы без выделения памяти в каждом кадре
+  const SX=new Float32Array(N),SY=new Float32Array(N),SK=new Float32Array(N),SZ=new Float32Array(N);
+  let idx=Array.from({length:N},(_,i)=>i);
+  const byDepth=(a,b)=>SZ[b]-SZ[a];
+  let active=N,ema=16,frames=0;
+
   const t0=performance.now();let last=t0;
   function frame(now){
-    // dt нормирован на 60 кадров/с, чтобы на экранах 90/120 Гц галактика не вращалась быстрее
-    const dt=Math.min(3,(now-last)/16.667||1);last=now;
-    const t=(now-t0)/1000,grow=Math.min(1,t/4);
+    const raw=Math.max(0,Math.min(100,now-last)),dt=Math.min(3,raw/16.667||1);last=now;
+    const t=Math.max(0,(now-t0)/1000),grow=Math.min(1,t/4);
+
+    // авто-качество: если кадры идут медленнее ~45 FPS, убираем часть частиц (минимум 150)
+    ema=ema*.9+raw*.1;frames++;
+    if(t>1.2&&frames%12===0&&ema>20&&active>MINA){
+      active=Math.max(MINA,Math.floor(active*.8));
+      idx=idx.filter(i=>i<active);
+    }
+
     if(!drag){
       M=mul(rotY(vy*dt),M);M=mul(rotX(vx*dt),M);M=mul(rotZ(vz*dt),M);
       const f=Math.pow(.95,dt);vx*=f;vy*=f;vz*=f;
-      if(Math.abs(vx)+Math.abs(vy)<.0008)M=mul(rotY(.0022*dt*(reduce?.35:1)),M); // медленное вращение само по себе
+      if(Math.abs(vx)+Math.abs(vy)<.0008)M=mul(rotY(.0022*dt*(reduce?.35:1)),M);
     }
-    if(++frames%600===0)orthonormalize();
+    if(frames%600===0)orthonormalize();
 
+    ctx.globalAlpha=1;
     ctx.clearRect(0,0,W,H);
     const cx=W/2,cy=H*.46,S=Math.min(W,H*.95)*(coarse?.47:.44)*grow*zoom,D=2.6;
-    ctx.globalAlpha=1;
-    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,S*.6+1);
-    g.addColorStop(0,'rgba(255,240,255,.5)');g.addColorStop(.4,'rgba(150,110,240,.18)');g.addColorStop(1,'rgba(120,90,220,0)');
-    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    const R=S*.6+1;
+    ctx.drawImage(GL,cx-R,cy-R,R*2,R*2);
 
-    const pts=new Array(P.length);
-    for(let i=0;i<P.length;i++){
+    const m0=M[0],m1=M[1],m2=M[2],m3=M[3],m4=M[4],m5=M[5],m6=M[6],m7=M[7],m8=M[8];
+    for(let i=0;i<active;i++){
       const p=P[i];
-      const x=M[0]*p.x+M[1]*p.y+M[2]*p.z,y=M[3]*p.x+M[4]*p.y+M[5]*p.z,z=M[6]*p.x+M[7]*p.y+M[8]*p.z;
+      const x=m0*p.x+m1*p.y+m2*p.z,y=m3*p.x+m4*p.y+m5*p.z,z=m6*p.x+m7*p.y+m8*p.z;
       const k=D/(D+z);
-      pts[i]=[p,cx+x*S*k,cy+y*S*k,k,z];
+      SX[i]=cx+x*S*k;SY[i]=cy+y*S*k;SK[i]=k;SZ[i]=z;
     }
-    pts.sort((a,b)=>b[4]-a[4]);
+    idx.sort(byDepth); // порядок почти не меняется между кадрами, сортировка быстрая
 
-    ctx.textAlign='center';ctx.textBaseline='alphabetic';
-    let curFs=0;
-    for(const [p,x,y,k,z] of pts){
-      // размер шрифта округляем до 0.5px — браузеру не нужно заново разбирать шрифт для каждой частицы
-      const fs=Math.max(4,Math.round(p.s*k*(.5+grow*.5)*U*2)/2);
-      if(fs!==curFs){ctx.font=fs+'px '+FONT;curFs=fs}
-      const depth=Math.min(1,Math.max(.25,(1-z)/1.6));
-      ctx.globalAlpha=depth*p.a;
-      ctx.fillStyle=p.col;
-      ctx.fillText(p.w,x,y);
+    const gs=(.5+grow*.5)*U/SPR_FS,SRC=BMP||ATLAS;
+    let curA=-1;
+    for(let j=0;j<idx.length;j++){
+      const i=idx[j],p=P[i];
+      const depth=Math.min(1,Math.max(.25,(1-SZ[i])/1.6));
+      // прозрачность округляем до шагов 1/12: меньше смен состояния canvas, глазом не видно
+      const al=Math.round(depth*p.a*12)/12;
+      if(al<.04)continue;
+      const c=CELL[p.key],sc=p.s*SK[i]*gs,dw=c.dw*sc,dh=c.dh*sc;
+      if(al!==curA){ctx.globalAlpha=al;curA=al}
+      ctx.drawImage(SRC,c.x,c.y,c.w,c.h,SX[i]-dw/2,SY[i]-dh/2,dw,dh);
     }
     requestAnimationFrame(frame);
   }
